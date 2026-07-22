@@ -1,0 +1,15 @@
+// LEGACY / UNUSED: audio uploads now go to Cloudinary (see src/lib/cloudinary.ts)
+// because Firebase Storage requires the paid Blaze plan. Kept only in case
+// you ever want to switch back. Safe to delete.
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Audio clips are written under audio/{sessionId}/... — allow anyone to
+    // write/read (no auth today). Tighten before wider rollout.
+    match /audio/{sessionId}/{fileName} {
+      allow read: if true;
+      allow write: if request.resource.size < 20 * 1024 * 1024
+                   && request.resource.contentType.matches('audio/.*');
+    }
+  }
+}

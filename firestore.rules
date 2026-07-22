@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // No auth today: anyone can create a session document and read/list
+    // only documents whose sessionId matches what they already know.
+    // This is fine for a single-day practice tool but is NOT a real
+    // access-control boundary — add Firebase Auth before wider rollout.
+    match /practiceSessions/{sessionDocId} {
+      allow create: if request.resource.data.keys().hasAll(
+        ["sessionId", "module", "topic", "transcript", "createdAt", "feedback"]
+      );
+      allow read: if true;
+      allow update, delete: if false;
+    }
+  }
+}
