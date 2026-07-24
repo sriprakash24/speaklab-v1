@@ -154,6 +154,44 @@ export function useAudioRecorder() {
 }
 
 /** Speak text aloud via the Speech Synthesis API. Resolves when speech ends. */
+export const VOICE_STORAGE_KEY = "speaklab:voiceURI";
+
+export function getStoredVoiceURI(): string | null {
+  try {
+    return window.localStorage.getItem(VOICE_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredVoiceURI(uri: string | null) {
+  try {
+    if (uri) window.localStorage.setItem(VOICE_STORAGE_KEY, uri);
+    else window.localStorage.removeItem(VOICE_STORAGE_KEY);
+  } catch {
+    // ignore storage errors (e.g. private browsing)
+  }
+}
+
+/** All voices this browser/device currently offers. Chrome loads voices
+ *  asynchronously on first use, so this subscribes to the "voiceschanged"
+ *  event and re-reads the list when it fires. */
+export function useAvailableVoices(): SpeechSynthesisVoice[] {
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+
+  useEffect(() => {
+    if (!("speechSynthesis" in window)) return;
+    const load = () => setVoices(window.speechSynthesis.getVoices());
+    load();
+    window.speechSynthesis.onvoiceschanged = load;
+    return () => {
+      window.speechSynthesis.onvoiceschanged = null;
+    };
+  }, []);
+
+  return voices;
+}
+
 export function speak(text: string, opts: { rate?: number } = {}): Promise<void> {
   return new Promise((resolve) => {
     if (!("speechSynthesis" in window)) {
@@ -163,6 +201,13 @@ export function speak(text: string, opts: { rate?: number } = {}): Promise<void>
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.rate = opts.rate ?? 1;
+    const storedURI = getStoredVoiceURI();
+    if (storedURI) {
+      const match = window.speechSynthesis
+        .getVoices()
+        .find((v) => v.voiceURI === storedURI);
+      if (match) utterance.voice = match;
+    }
     utterance.onend = () => resolve();
     utterance.onerror = () => resolve();
     window.speechSynthesis.speak(utterance);

@@ -7,12 +7,21 @@ const moduleLabel: Record<ModuleType, string> = {
   speaking: "🎤 Speaking",
   listening: "🎧 Listening",
   "group-discussion": "💬 Group Discussion",
+  "sentence-builder": "🧩 Sentence Builder",
+  "copy-me": "🔁 Copy Me",
+  "tamil-to-english": "🌐 Tamil → English",
 };
 
 function scoreSummary(session: PracticeSession): string {
   const s = session.score;
   if (s == null) return "";
   if (typeof s === "number") return `Score: ${s}`;
+  if (typeof s === "object" && "pronunciation" in s) {
+    return `Pronunciation ${s.pronunciation} · Fluency ${s.fluency} · Confidence ${s.confidence}`;
+  }
+  if (typeof s === "object" && "accuracy" in s) {
+    return `Accuracy ${s.accuracy} · Grammar ${s.grammar} · Confidence ${s.confidence}`;
+  }
   if (typeof s === "object" && "grammar" in s) {
     return `Grammar ${s.grammar} · Fluency ${s.fluency} · Confidence ${s.confidence}`;
   }

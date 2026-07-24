@@ -6,9 +6,11 @@ import {
   evaluateListeningAnswers,
   generateListeningPassage,
   generateListeningQuestions,
+  type ListeningDuration,
 } from "../lib/api";
 import { saveSession } from "../lib/sessions";
 import { speak, stopSpeaking } from "../lib/speech";
+import { useLevel } from "../context/LevelContext";
 import type { ListeningFeedback, ListeningQuestion } from "../types";
 
 const TOPICS = [
@@ -20,10 +22,29 @@ const TOPICS = [
   "an environmental issue",
 ];
 
+const DURATIONS: { value: ListeningDuration; label: string }[] = [
+  { value: "30s", label: "~30 sec" },
+  { value: "1min", label: "~1 min" },
+  { value: "2min", label: "~2 min" },
+  { value: "3min", label: "~3 min" },
+];
+
+// Sensible starting point per level — beginners start on the shortest,
+// simplest stories and can move up manually as they get comfortable.
+const DEFAULT_DURATION: Record<string, ListeningDuration> = {
+  beginner: "30s",
+  intermediate: "1min",
+  advanced: "2min",
+};
+
 type Stage = "idle" | "passage" | "questions" | "results";
 
 export default function Listening() {
+  const { level } = useLevel();
   const [stage, setStage] = useState<Stage>("idle");
+  const [duration, setDuration] = useState<ListeningDuration>(DEFAULT_DURATION[level]);
+  const [customTopic, setCustomTopic] = useState("");
+  const [showCustomTopic, setShowCustomTopic] = useState(false);
   const [title, setTitle] = useState("");
   const [passage, setPassage] = useState("");
   const [questions, setQuestions] = useState<ListeningQuestion[]>([]);
@@ -52,8 +73,8 @@ export default function Listening() {
     setError(null);
     setLoading("passage");
     try {
-      const topic = TOPICS[Math.floor(Math.random() * TOPICS.length)];
-      const { title, passage } = await generateListeningPassage(topic);
+      const topic = customTopic.trim() || TOPICS[Math.floor(Math.random() * TOPICS.length)];
+      const { title, passage } = await generateListeningPassage(topic, level, duration);
       setTitle(title);
       setPassage(passage);
       setStage("passage");
@@ -74,7 +95,7 @@ export default function Listening() {
     setError(null);
     setLoading("questions");
     try {
-      const { questions } = await generateListeningQuestions(passage);
+      const { questions } = await generateListeningQuestions(passage, level);
       setQuestions(questions);
       setStage("questions");
     } catch (e: any) {
@@ -92,7 +113,7 @@ export default function Listening() {
         questionId: q.id,
         studentAnswer: answers[q.id] || "",
       }));
-      const feedback = await evaluateListeningAnswers(passage, questions, answerList);
+      const feedback = await evaluateListeningAnswers(passage, questions, answerList, level);
       setResults(feedback);
       setStage("results");
       // Auto-save as soon as we have the AI's evaluation, so the session is
@@ -118,6 +139,7 @@ export default function Listening() {
         transcript,
         score: results.overallScore,
         feedback: results,
+        level,
       });
       setSaved(true);
     } catch (e: any) {
@@ -137,6 +159,52 @@ export default function Listening() {
         <p className="mt-2 text-sm text-slate-400">
           The AI writes a short passage, reads it aloud, then quizzes your comprehension.
         </p>
+
+        {stage === "idle" && (
+          <>
+            <div className="mt-4">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Story length
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {DURATIONS.map((d) => (
+                  <button
+                    key={d.value}
+                    onClick={() => setDuration(d.value)}
+                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                      duration === d.value
+                        ? "bg-cyan-400/15 text-cyan-300"
+                        : "border border-ink-600 text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1.5 text-xs text-slate-500">
+                Starting short and moving up gradually makes listening much easier to build confidence with.
+              </p>
+            </div>
+
+            {!showCustomTopic ? (
+              <button
+                onClick={() => setShowCustomTopic(true)}
+                className="mt-3 text-xs font-medium text-cyan-300 hover:underline"
+              >
+                + Use my own topic instead
+              </button>
+            ) : (
+              <input
+                type="text"
+                value={customTopic}
+                onChange={(e) => setCustomTopic(e.target.value)}
+                placeholder="Type any topic, e.g. A trip to the market"
+                className="mt-3 w-full rounded-lg border border-ink-600/50 bg-ink-950/60 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+              />
+            )}
+          </>
+        )}
+
         <div className="mt-4 flex flex-wrap gap-2">
           <button
             onClick={generate}

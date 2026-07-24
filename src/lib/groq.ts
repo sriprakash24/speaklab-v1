@@ -13,8 +13,17 @@
 // README for details.
 
 import Groq from "groq-sdk";
+import { levelInstruction, type Level } from "./level";
+import type { GDParticipantId } from "../types";
 
 const MODEL = "llama-3.3-70b-versatile";
+
+const PARTICIPANT_LABEL: Record<GDParticipantId, string> = {
+  participantA: "Participant A",
+  participantB: "Participant B",
+  participantC: "Participant C",
+  participantD: "Participant D",
+};
 
 function getClient() {
   const apiKey = import.meta.env.VITE_GROQ_API_KEY;
@@ -52,15 +61,16 @@ async function askForJson(systemPrompt: string, userPrompt: string) {
 
 // ---------- Task handlers (same logic as the old api/groq.ts) ----------
 
-export async function speakingFeedback(payload: { topic: string; transcript: string }) {
-  const { topic, transcript } = payload;
+export async function speakingFeedback(payload: { topic: string; transcript: string; level: Level }) {
+  const { topic, transcript, level } = payload;
   const system = `You are an encouraging but honest English-speaking coach for ESL students.
+${levelInstruction(level)}
 Return ONLY a JSON object with this exact shape:
 {
   "strengths": string[],       // 2-4 concrete things the student did well
   "mistakes": string[],        // 2-4 concrete grammar/word-choice/pronunciation-spelling mistakes, quoting the phrase used
-  "betterSentences": string[], // 2-4 "instead of X, say Y" style rewrites of the student's own sentences
-  "vocabulary": string[],      // 3-5 richer/alternative words or phrases the student could use for this topic, each as "word/phrase — meaning or example"
+  "betterSentences": string[], // 2-4 "instead of X, say Y" style rewrites of the student's own sentences — keep the vocabulary level matched to the student's current level, don't jump several levels above them
+  "vocabulary": string[],      // 3-5 richer/alternative words or phrases the student could use for this topic, each as "word/phrase — meaning or example" — pick words that are one small step above their current level, not a big leap
   "nextGoal": string,          // ONE specific, actionable goal for their next practice session
   "scores": { "grammar": number, "fluency": number, "confidence": number } // each 0-100
 }
@@ -69,19 +79,79 @@ Never return just a bare score. Base confidence on filler words, hedging, senten
   return askForJson(system, user);
 }
 
-export async function listeningPassage(payload: { topic?: string }) {
+export async function copyMeFeedback(payload: {
+  targetSentence: string;
+  transcript: string;
+  level: Level;
+}) {
+  const { targetSentence, transcript, level } = payload;
+  const system = `You are an encouraging pronunciation coach for ESL students doing a "listen and repeat" drill. The AI spoke a sentence aloud; the student tried to repeat it exactly. You are given the target sentence and a speech-to-text transcript of what the student said.
+${levelInstruction(level)}
+Use the differences between the target sentence and the transcript as your main evidence of pronunciation trouble: a word that's missing, swapped for a similar-sounding word, or garbled in the transcript usually means the student mispronounced or dropped it — speech recognizers mishear words they can't cleanly match. Judge fluency from hesitation markers, filler words, repeated words, and whether the sentence was completed in one smooth attempt. Judge confidence from completeness, pacing cues in the transcript, and whether the student pushed through the whole sentence rather than trailing off.
+Return ONLY a JSON object with this exact shape:
+{
+  "scores": { "pronunciation": number, "fluency": number, "confidence": number }, // each 0-100
+  "matched": boolean,          // true if the repetition captured the target sentence closely enough to count as a successful repeat
+  "wordsToPractice": string[], // 0-4 specific words or short phrases from the target sentence that were likely mispronounced, dropped, or substituted — empty array if none
+  "strengths": string[],       // 1-3 specific things the student did well
+  "tip": string,                // ONE small, concrete next step (e.g. focus on a specific sound or word)
+  "encouragement": string       // one short, warm sentence
+}
+Be generous and encouraging — small mismatches from a speech-to-text engine are normal and not always the student's fault. Only flag a word in wordsToPractice if it plausibly reflects a real pronunciation slip, not just a transcription quirk.`;
+  const user = `Target sentence (what the AI said): "${targetSentence}"\n\nStudent's repeated speech, transcribed: "${transcript}"\n\nEvaluate the repetition and return the JSON described.`;
+  return askForJson(system, user);
+}
+
+export async function tamilTranslationFeedback(payload: {
+  tamilSentence: string;
+  referenceTranslation: string;
+  studentTranslation: string;
+  level: Level;
+}) {
+  const { tamilSentence, referenceTranslation, studentTranslation, level } = payload;
+  const system = `You are an encouraging Tamil-to-English translation coach for ESL students whose first language is Tamil. The student was shown a Tamil sentence and asked to translate it into English (typed or spoken, then transcribed).
+${levelInstruction(level)}
+You are given the Tamil sentence, ONE example reference translation (there may be other equally correct ways to say it — do not penalize the student just for phrasing it differently from the reference, as long as the meaning matches), and the student's attempted English translation.
+Judge accuracy on whether the MEANING of the Tamil sentence came through, not on matching the reference translation word-for-word. Judge grammar on the student's English sentence structure, verb forms, and word order. Judge confidence from completeness and whether the sentence was finished smoothly rather than trailing off or being left as fragments.
+Return ONLY a JSON object with this exact shape:
+{
+  "scores": { "accuracy": number, "grammar": number, "confidence": number }, // each 0-100
+  "isCorrect": boolean,           // true if the translation captures the Tamil sentence's meaning well enough to count as correct, even if phrased differently from the reference
+  "correctTranslation": string,   // one natural English translation of the Tamil sentence, matched to the student's level
+  "mistakes": string[],           // 0-4 specific word/phrase issues (missing word, wrong tense, mistranslation), quoting the student's phrase used
+  "strengths": string[],          // 1-3 specific things the student did well
+  "tip": string,                  // ONE small, concrete next step
+  "encouragement": string         // one short, warm sentence
+}
+Be generous and encouraging — near-misses in wording that still capture the meaning should score well and count as isCorrect: true. Never return just a bare score.`;
+  const user = `Tamil sentence: "${tamilSentence}"\n\nReference translation (one valid way to say it): "${referenceTranslation}"\n\nStudent's English translation: "${studentTranslation}"\n\nEvaluate the translation and return the JSON described.`;
+  return askForJson(system, user);
+}
+
+export type ListeningDuration = "30s" | "1min" | "2min" | "3min";
+
+const DURATION_WORD_RANGE: Record<ListeningDuration, string> = {
+  "30s": "40-70 words — a very short, complete mini-story",
+  "1min": "120-160 words",
+  "2min": "260-320 words",
+  "3min": "380-450 words",
+};
+
+export async function listeningPassage(payload: { topic?: string; level: Level; duration: ListeningDuration }) {
   const topic = payload.topic || "an everyday topic useful for English learners";
-  const system = `You write short listening-comprehension passages for ESL learners (intermediate level).
+  const system = `You write short listening-comprehension passages for ESL learners.
+${levelInstruction(payload.level)}
 Return ONLY JSON: { "title": string, "passage": string }.
-The passage should be 120-180 words, natural spoken style (it will be read aloud by text-to-speech), on the given topic, with a clear beginning, middle, and end so comprehension questions can be written about it.`;
+The passage should be ${DURATION_WORD_RANGE[payload.duration]}, natural spoken style (it will be read aloud by text-to-speech), on the given topic, with a clear beginning, middle, and end so comprehension questions can be written about it. Match the vocabulary and sentence complexity to the student's level described above — for a beginner this means short, simple sentences and everyday words only, even in a short passage.`;
   const user = `Write a passage about: ${topic}`;
   return askForJson(system, user);
 }
 
-export async function listeningQuestions(payload: { passage: string }) {
+export async function listeningQuestions(payload: { passage: string; level: Level }) {
   const system = `You write reading/listening comprehension questions for ESL learners.
+${levelInstruction(payload.level)}
 Return ONLY JSON: { "questions": [ { "id": string, "type": "mcq"|"short", "question": string, "options"?: string[], "correctAnswer": string } ] }.
-Produce 3-4 questions total: a mix of "mcq" (with exactly 4 options) and "short" (short-answer, one sentence expected). Base every question strictly on the given passage. Give each question a short unique id like "q1","q2".`;
+Produce 3-4 questions total: a mix of "mcq" (with exactly 4 options) and "short" (short-answer, one sentence expected). Base every question strictly on the given passage. Keep the question wording itself as simple as the student's level allows — the question is testing listening comprehension, not reading difficulty. Give each question a short unique id like "q1","q2".`;
   const user = `Passage:\n"""${payload.passage}"""\n\nWrite the questions.`;
   return askForJson(system, user);
 }
@@ -90,8 +160,10 @@ export async function listeningEvaluate(payload: {
   passage: string;
   questions: { id: string; type: string; question: string; correctAnswer: string }[];
   answers: { questionId: string; studentAnswer: string }[];
+  level: Level;
 }) {
   const system = `You grade a student's answers to listening-comprehension questions.
+${levelInstruction(payload.level)}
 Return ONLY JSON: {
   "results": [ { "questionId": string, "question": string, "studentAnswer": string, "correct": boolean, "explanation": string } ],
   "overallScore": number, // 0-100
@@ -104,11 +176,36 @@ Be lenient about phrasing/grammar in short answers — grade for correct meaning
   return askForJson(system, user);
 }
 
-export async function gdOpening(payload: { topic: string }) {
-  const system = `You simulate a group discussion (GD) practice session with three AI roles: a Moderator, and two participants A and B, plus a real student who will speak live.
+export async function sentenceCheck(payload: {
+  mode: "pattern" | "expansion" | "frame";
+  instruction: string;
+  sentence: string;
+  level: Level;
+}) {
+  const { mode, instruction, sentence, level } = payload;
+  const system = `You are a warm, patient English-speaking coach for ESL students who are learning to build sentences from simple PATTERNS, not grammar rules.
+${levelInstruction(level)}
+Never lecture about grammar terminology (no "subject-verb agreement", no "tense" jargon). Speak plainly, like you're encouraging a nervous beginner.
+Return ONLY a JSON object with this exact shape:
+{
+  "patternFollowed": boolean,     // did the student's sentence fit the requested shape/pattern well enough to count as a win?
+  "naturalVersion": string,       // the same sentence, smoothed into something a native speaker would actually say — keep it SHORT and close to the student's own words/vocabulary level, don't upgrade the vocabulary
+  "encouragement": string,        // ONE specific, warm sentence about what the student did well
+  "tip": string,                  // ONE small, concrete next step — never more than one
+  "clarity": number               // 0-100, how understandable the sentence is to a listener (not grammar-perfect — a slightly broken but clear sentence should score high)
+}
+Be generous — the goal is confidence, not correctness. A sentence with minor grammar slips that still communicates clearly should have patternFollowed: true and a high clarity score.`;
+  const user = `Activity type: ${mode}\nWhat the student was asked to do: ${instruction}\n\nStudent's sentence:\n"""${sentence}"""\n\nEvaluate it and return the JSON described.`;
+  return askForJson(system, user);
+}
+
+export async function gdOpening(payload: { topic: string; level: Level; participantIds: GDParticipantId[] }) {
+  const names = payload.participantIds.map((id) => PARTICIPANT_LABEL[id]).join(", ");
+  const system = `You simulate a group discussion (GD) practice session with AI roles: a Moderator, participants (${names}), and a real student who will speak live.
+${levelInstruction(payload.level)}
 Return ONLY JSON: { "moderator": string, "participantA": string }.
-Moderator: 1-2 sentences introducing the topic and inviting discussion.
-Participant A: 2-3 sentences giving an opening point of view on the topic, natural and slightly opinionated (something the student can react to).`;
+Moderator: 1-2 sentences introducing the topic and inviting discussion. Keep the moderator's language at the student's level.
+Participant A: 2-3 sentences giving an opening point of view on the topic, natural and slightly opinionated (something the student can react to), using vocabulary and sentence length matched to the student's level.`;
   const user = `Topic: "${payload.topic}"`;
   return askForJson(system, user);
 }
@@ -117,22 +214,28 @@ export async function gdTurnHandler(payload: {
   topic: string;
   transcriptSoFar: { speaker: string; text: string }[];
   studentText: string;
+  level: Level;
+  respondingParticipant: GDParticipantId;
 }) {
-  const system = `You continue a live group discussion (GD) simulation. Roles: Moderator, Participant A, Participant B, and the Student (a real person, live transcript given).
-Return ONLY JSON: { "participantB": string, "moderatorFollowup": string }.
-participantB: 2-3 sentences. Participant B must respond SPECIFICALLY to the content the student just said (agree, push back, or extend it) — not generic.
-moderatorFollowup: 1 short sentence, a follow-up question to the student that moves the discussion forward.`;
+  const label = PARTICIPANT_LABEL[payload.respondingParticipant];
+  const system = `You continue a live group discussion (GD) simulation. Roles: Moderator, several AI participants, and the Student (a real person, live transcript given).
+${levelInstruction(payload.level)}
+Return ONLY JSON: { "participantResponse": string, "moderatorFollowup": string }.
+participantResponse: 2-3 sentences spoken by ${label}. ${label} must respond SPECIFICALLY to the content the student just said (agree, push back, or extend it) — not generic. Keep vocabulary and sentence length matched to the student's level.
+moderatorFollowup: 1 short sentence, a follow-up question to the student that moves the discussion forward, in simple language matched to the student's level.`;
   const user = `Topic: "${payload.topic}"\n\nTranscript so far:\n${JSON.stringify(
     payload.transcriptSoFar
-  )}\n\nThe student just said:\n"""${payload.studentText}"""\n\nGenerate Participant B's response and the moderator's follow-up.`;
+  )}\n\nThe student just said:\n"""${payload.studentText}"""\n\nGenerate ${label}'s response and the moderator's follow-up.`;
   return askForJson(system, user);
 }
 
 export async function gdReportHandler(payload: {
   topic: string;
   transcript: { speaker: string; text: string }[];
+  level: Level;
 }) {
   const system = `You are a communication skills evaluator reviewing a student's performance in a group discussion practice session.
+${levelInstruction(payload.level)}
 Return ONLY JSON: {
   "confidence": number,        // 0-100
   "relevance": number,         // 0-100, how on-topic/responsive the student's contributions were
@@ -141,7 +244,7 @@ Return ONLY JSON: {
   "tip": string,               // ONE concrete, actionable tip for next time
   "summary": string            // 2-3 sentence overall summary
 }
-Only evaluate the student's turns (speaker "student"), using the rest of the transcript as context.`;
+Only evaluate the student's turns (speaker "student"), using the rest of the transcript as context. Judge them against what's realistic for their stated level, not against a fluent native speaker.`;
   const user = `Topic: "${payload.topic}"\n\nFull transcript:\n${JSON.stringify(payload.transcript)}\n\nProduce the report.`;
   return askForJson(system, user);
 }

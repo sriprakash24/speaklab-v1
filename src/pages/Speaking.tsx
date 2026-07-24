@@ -4,6 +4,7 @@ import RecorderPanel from "../components/RecorderPanel";
 import SpeakingFeedbackCard from "../components/SpeakingFeedbackCard";
 import { getSpeakingFeedback } from "../lib/api";
 import { saveSession, uploadSessionAudio } from "../lib/sessions";
+import { useLevel } from "../context/LevelContext";
 import type { SpeakingFeedback } from "../types";
 
 const TOPICS = [
@@ -20,7 +21,10 @@ const TOPICS = [
 ];
 
 export default function Speaking() {
+  const { level } = useLevel();
   const [topic, setTopic] = useState(TOPICS[0]);
+  const [customTopic, setCustomTopic] = useState("");
+  const [showCustomTopic, setShowCustomTopic] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [feedback, setFeedback] = useState<SpeakingFeedback | null>(null);
@@ -29,15 +33,26 @@ export default function Speaking() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  const newTopic = () => {
-    let next = topic;
-    while (next === topic) next = TOPICS[Math.floor(Math.random() * TOPICS.length)];
-    setTopic(next);
+  const resetForNewTopic = () => {
     setTranscript("");
     setAudioBlob(null);
     setFeedback(null);
     setSaved(false);
     setError(null);
+  };
+
+  const newTopic = () => {
+    let next = topic;
+    while (next === topic) next = TOPICS[Math.floor(Math.random() * TOPICS.length)];
+    setTopic(next);
+    setShowCustomTopic(false);
+    resetForNewTopic();
+  };
+
+  const useCustomTopic = () => {
+    if (!customTopic.trim()) return;
+    setTopic(customTopic.trim());
+    resetForNewTopic();
   };
 
   const handleRecordingStop = ({ transcript, blob }: { transcript: string; blob: Blob | null }) => {
@@ -55,7 +70,7 @@ export default function Speaking() {
     setError(null);
     setLoading(true);
     try {
-      const fb = await getSpeakingFeedback(topic, transcript);
+      const fb = await getSpeakingFeedback(topic, transcript, level);
       setFeedback(fb);
       // Auto-save as soon as we have AI feedback, so the session is never lost
       // to a forgotten click.
@@ -82,6 +97,7 @@ export default function Speaking() {
         audioUrl,
         score: fb.scores,
         feedback: fb,
+        level,
       });
       setSaved(true);
     } catch (e: any) {
@@ -109,6 +125,32 @@ export default function Speaking() {
         <p className="mt-3 text-sm text-slate-400">
           Speak for up to 2 minutes. Your speech is transcribed live as you talk.
         </p>
+
+        {!showCustomTopic ? (
+          <button
+            onClick={() => setShowCustomTopic(true)}
+            className="mt-3 text-xs font-medium text-cyan-300 hover:underline"
+          >
+            + Use my own topic instead
+          </button>
+        ) : (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <input
+              type="text"
+              value={customTopic}
+              onChange={(e) => setCustomTopic(e.target.value)}
+              placeholder="Type any topic, e.g. My favorite festival"
+              className="min-w-0 flex-1 rounded-lg border border-ink-600/50 bg-ink-950/60 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+            />
+            <button
+              onClick={useCustomTopic}
+              disabled={!customTopic.trim()}
+              className="rounded-lg bg-cyan-400 px-3 py-2 text-xs font-semibold text-ink-950 hover:bg-cyan-300 disabled:opacity-40"
+            >
+              Use Topic
+            </button>
+          </div>
+        )}
       </Card>
 
       <RecorderPanel maxSeconds={120} onStop={handleRecordingStop} />

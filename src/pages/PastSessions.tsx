@@ -7,12 +7,23 @@ const moduleLabel: Record<ModuleType, string> = {
   speaking: "🎤 Speaking",
   listening: "🎧 Listening",
   "group-discussion": "💬 Group Discussion",
+  "sentence-builder": "🧩 Sentence Builder",
+  "copy-me": "🔁 Copy Me",
+  "tamil-to-english": "🌐 Tamil → English",
 };
 
 function scoreSummary(session: PracticeSession): string {
   const s = session.score;
   if (s == null) return "";
-  if (typeof s === "number") return `Score: ${s}`;
+  if (typeof s === "number") {
+    return session.module === "sentence-builder" ? `Clarity: ${s}` : `Score: ${s}`;
+  }
+  if (typeof s === "object" && "pronunciation" in s) {
+    return `Pronunciation ${s.pronunciation} · Fluency ${s.fluency} · Confidence ${s.confidence}`;
+  }
+  if (typeof s === "object" && "accuracy" in s) {
+    return `Accuracy ${s.accuracy} · Grammar ${s.grammar} · Confidence ${s.confidence}`;
+  }
   if (typeof s === "object" && "grammar" in s) {
     return `Grammar ${s.grammar} · Fluency ${s.fluency} · Confidence ${s.confidence}`;
   }
@@ -44,8 +55,8 @@ export default function PastSessions() {
       {!loading && !error && sessions.length === 0 && (
         <Card>
           <p className="text-sm text-slate-400">
-            No sessions saved yet. Complete a Speaking, Listening, or Group Discussion practice to
-            see it here.
+            No sessions saved yet. Complete a Speaking, Copy Me, Tamil → English, Sentence
+            Builder, Listening, or Group Discussion practice to see it here.
           </p>
         </Card>
       )}

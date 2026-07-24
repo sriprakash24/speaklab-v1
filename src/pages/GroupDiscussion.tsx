@@ -5,7 +5,8 @@ import ScoreBar from "../components/ScoreBar";
 import { gdOpening, gdReport, gdTurn } from "../lib/api";
 import { saveSession, uploadSessionAudio } from "../lib/sessions";
 import { speak } from "../lib/speech";
-import type { GDReport, GDTurn } from "../types";
+import { useLevel } from "../context/LevelContext";
+import type { GDParticipantId, GDReport, GDTurn } from "../types";
 
 const TOPICS = [
   "Should social media platforms verify every user's identity?",
@@ -17,17 +18,30 @@ const TOPICS = [
 
 const ROUNDS = 4;
 
+const ALL_PARTICIPANTS: GDParticipantId[] = [
+  "participantA",
+  "participantB",
+  "participantC",
+  "participantD",
+];
+
 const speakerLabel: Record<GDTurn["speaker"], string> = {
   moderator: "🧑‍⚖️ Moderator",
   participantA: "🗣️ Participant A",
   participantB: "🗣️ Participant B",
+  participantC: "🗣️ Participant C",
+  participantD: "🗣️ Participant D",
   student: "🎓 You",
 };
 
 type Stage = "setup" | "opening" | "discussing" | "processing" | "report";
 
 export default function GroupDiscussion() {
+  const { level } = useLevel();
   const [topic, setTopic] = useState(TOPICS[0]);
+  const [customTopic, setCustomTopic] = useState("");
+  const [showCustomTopic, setShowCustomTopic] = useState(false);
+  const [participantCount, setParticipantCount] = useState<3 | 4>(3);
   const [stage, setStage] = useState<Stage>("setup");
   const [turns, setTurns] = useState<GDTurn[]>([]);
   const [round, setRound] = useState(0);
@@ -37,11 +51,15 @@ export default function GroupDiscussion() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
+  const participantIds = ALL_PARTICIPANTS.slice(0, participantCount);
+
   const start = async () => {
+    const activeTopic = customTopic.trim() || topic;
+    setTopic(activeTopic);
     setError(null);
     setStage("opening");
     try {
-      const { moderator, participantA } = await gdOpening(topic);
+      const { moderator, participantA } = await gdOpening(activeTopic, level, participantIds);
       const openingTurns: GDTurn[] = [
         { speaker: "moderator", text: moderator },
         { speaker: "participantA", text: participantA },
@@ -74,15 +92,25 @@ export default function GroupDiscussion() {
     if (blob) setAudioBlobs((prev) => [...prev, blob]);
     setStage("processing");
 
+    // Rotate which AI participant responds each round so everyone in the
+    // group gets involved over the course of the discussion.
+    const respondingParticipant = participantIds[(round + 1) % participantIds.length];
+
     try {
-      const { participantB, moderatorFollowup } = await gdTurn(topic, turnsWithStudent, transcript);
+      const { participantResponse, moderatorFollowup } = await gdTurn(
+        topic,
+        turnsWithStudent,
+        transcript,
+        level,
+        respondingParticipant
+      );
       const nextTurns: GDTurn[] = [
         ...turnsWithStudent,
-        { speaker: "participantB", text: participantB },
+        { speaker: respondingParticipant, text: participantResponse },
         { speaker: "moderator", text: moderatorFollowup },
       ];
       setTurns(nextTurns);
-      await speak(participantB);
+      await speak(participantResponse);
       await speak(moderatorFollowup);
 
       const completedRounds = round + 1;
@@ -102,7 +130,7 @@ export default function GroupDiscussion() {
   const finish = async (finalTurns: GDTurn[]) => {
     setStage("processing");
     try {
-      const rep = await gdReport(topic, finalTurns);
+      const rep = await gdReport(topic, finalTurns, level);
       setReport(rep);
       setStage("report");
       // Auto-save as soon as we have the AI's report, so the session is
@@ -130,6 +158,7 @@ export default function GroupDiscussion() {
         audioUrls,
         score: null,
         feedback: report,
+        level,
       });
       setSaved(true);
     } catch (e: any) {
@@ -156,7 +185,10 @@ export default function GroupDiscussion() {
           <p className="text-xs uppercase tracking-wide text-cyan-300">Group discussion topic</p>
           <select
             value={topic}
-            onChange={(e) => setTopic(e.target.value)}
+            onChange={(e) => {
+              setTopic(e.target.value);
+              setCustomTopic("");
+            }}
             className="mt-2 w-full rounded-lg border border-ink-600/50 bg-ink-950/60 px-3 py-2 text-sm text-slate-200 focus:border-cyan-400 focus:outline-none"
           >
             {TOPICS.map((t) => (
@@ -165,9 +197,48 @@ export default function GroupDiscussion() {
               </option>
             ))}
           </select>
+
+          {!showCustomTopic ? (
+            <button
+              onClick={() => setShowCustomTopic(true)}
+              className="mt-2 text-xs font-medium text-cyan-300 hover:underline"
+            >
+              + Use my own topic instead
+            </button>
+          ) : (
+            <input
+              type="text"
+              value={customTopic}
+              onChange={(e) => setCustomTopic(e.target.value)}
+              placeholder="Type any topic, e.g. Should students wear uniforms?"
+              className="mt-2 w-full rounded-lg border border-ink-600/50 bg-ink-950/60 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+            />
+          )}
+
+          <div className="mt-4">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Number of AI participants
+            </p>
+            <div className="flex gap-2">
+              {[3, 4].map((n) => (
+                <button
+                  key={n}
+                  onClick={() => setParticipantCount(n as 3 | 4)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                    participantCount === n
+                      ? "bg-cyan-400/15 text-cyan-300"
+                      : "border border-ink-600 text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  {n} participants
+                </button>
+              ))}
+            </div>
+          </div>
+
           <p className="mt-3 text-sm text-slate-400">
-            A Moderator and two AI participants (A &amp; B) will discuss this topic with you for{" "}
-            {ROUNDS} rounds. Participant B always responds directly to what you say.
+            A Moderator and {participantCount} AI participants will discuss this topic with you for{" "}
+            {ROUNDS} rounds, taking turns responding directly to what you say.
           </p>
           <button
             onClick={start}
