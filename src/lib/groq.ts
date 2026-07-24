@@ -248,3 +248,29 @@ Only evaluate the student's turns (speaker "student"), using the rest of the tra
   const user = `Topic: "${payload.topic}"\n\nFull transcript:\n${JSON.stringify(payload.transcript)}\n\nProduce the report.`;
   return askForJson(system, user);
 }
+
+/** Short rotating messages for Vinothakii, the app's companion character,
+ *  shown in the header on every screen. A batch of 6 is generated at once
+ *  (rather than one call per message) so the header doesn't hammer the API
+ *  every minute — the UI cycles through the batch locally and only asks for
+ *  a fresh batch once it's worked through this one. */
+export async function vinothaMessages(payload: {
+  level: Level;
+  progressSummary: string | null;
+  totalSessions: number;
+}) {
+  const { level, progressSummary, totalSessions } = payload;
+  const system = `You are "Vinothakii", a warm, cute AI companion character who lives inside SpeakLab, an English-speaking practice app for ESL students. You show up as a short rotating line of text in the app's header, visible on every screen.
+${levelInstruction(level)}
+Return ONLY JSON: { "messages": string[] }
+Produce exactly 6 short messages, alternating between two kinds:
+1. A tiny motivational quote or tip about learning/practicing English, matched to the student's level.
+2. A warm greeting or compliment about their practice progress${
+    progressSummary ? ", using the progress info given below" : " (keep this generic and welcoming — no progress data yet, so don't invent numbers)"
+  }.
+Hard rules for every message: ONE short sentence, under 12 words, no quotation marks, no hashtags, no emoji spam (at most one emoji), cute and warm in tone like a supportive friend texting you — never a corporate motivational poster, never robotic. Do not repeat the same idea twice across the 6.`;
+  const user = `Student's level: ${level}\nTotal completed practice sessions: ${totalSessions}\n${
+    progressSummary ? `Progress info: ${progressSummary}` : "No progress data yet — this is a newer student."
+  }\n\nWrite the 6 messages.`;
+  return askForJson(system, user) as Promise<{ messages: string[] }>;
+}

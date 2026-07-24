@@ -3,6 +3,7 @@ import { NavLink } from "react-router-dom";
 import { useLevel } from "../context/LevelContext";
 import { LEVELS } from "../lib/level";
 import { getStoredVoiceURI, setStoredVoiceURI, speak, useAvailableVoices } from "../lib/speech";
+import VinothaBar from "./VinothaBar";
 
 const tabs = [
   { to: "/speaking", label: "Speaking" },
@@ -131,6 +132,7 @@ export default function Nav() {
           <VoicePicker />
         </div>
       </div>
+      <VinothaBar />
     </header>
   );
 }
