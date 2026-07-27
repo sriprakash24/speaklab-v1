@@ -18,6 +18,7 @@ const QUESTIONS_KEY = "speaklab:mockInterview1:questions";
 const ANSWERS_KEY = "speaklab:mockInterview1:answers";
 const HINTS_KEY = "speaklab:mockInterview1:hints";
 const KEYWORDS_KEY = "speaklab:mockInterview1:keywords";
+const TAMIL_KEY = "speaklab:mockInterview1:tamil";
 
 function readJSON<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
@@ -100,6 +101,7 @@ export function clearQuestions() {
   writeJSON(ANSWERS_KEY, {});
   writeJSON(HINTS_KEY, {});
   writeJSON(KEYWORDS_KEY, {});
+  writeJSON(TAMIL_KEY, {});
 }
 
 export function deleteQuestion(id: string) {
@@ -144,4 +146,19 @@ export function setCachedKeywords(id: string, level: Level, keywords: string[]) 
   const cache = readJSON<KeywordsCache>(KEYWORDS_KEY, {});
   cache[id] = { ...cache[id], [level]: keywords };
   writeJSON(KEYWORDS_KEY, cache);
+}
+
+// Tamil translation is of the question itself, so it doesn't vary by level —
+// cached once per question id.
+type TamilCache = Record<string, string>;
+
+export function getCachedTamil(id: string): string | null {
+  const cache = readJSON<TamilCache>(TAMIL_KEY, {});
+  return cache[id] ?? null;
+}
+
+export function setCachedTamil(id: string, tamil: string) {
+  const cache = readJSON<TamilCache>(TAMIL_KEY, {});
+  cache[id] = tamil;
+  writeJSON(TAMIL_KEY, cache);
 }

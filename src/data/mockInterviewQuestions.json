@@ -1,0 +1,7 @@
+[
+  { "question": "Tell me about yourself.", "category": "General" },
+  { "question": "Why do you want to work here?", "category": "General" },
+  { "question": "What is your biggest weakness?", "category": "General" },
+  { "question": "Describe a time you faced a difficult problem and how you solved it.", "category": "Behavioral" },
+  { "question": "Where do you see yourself in five years?", "category": "General" }
+]

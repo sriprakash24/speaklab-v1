@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Card from "../components/Card";
-import { getInterviewAnswer, getInterviewHint, getInterviewKeywords } from "../lib/api";
+import { getInterviewAnswer, getInterviewAnswerTamil, getInterviewHint, getInterviewKeywords, getInterviewQuestionTamil } from "../lib/api";
+import fileQuestionsRaw from "../data/mockInterviewQuestions.json";
 import {
   appendQuestions,
   clearQuestions,
@@ -8,12 +9,14 @@ import {
   getCachedAnswer,
   getCachedHint,
   getCachedKeywords,
+  getCachedTamil,
   getStoredQuestions,
   parseQuestionsJSON,
   saveQuestions,
   setCachedAnswer,
   setCachedHint,
   setCachedKeywords,
+  setCachedTamil,
   type MockInterviewQuestion,
 } from "../lib/mockInterview";
 import { useLevel } from "../context/LevelContext";
@@ -42,9 +45,11 @@ function QuestionCard({
   const [answerError, setAnswerError] = useState<string | null>(null);
   const [context, setContext] = useState("");
 
-  const [helperTab, setHelperTab] = useState<"hint" | "keywords" | null>(null);
+  const [helperTab, setHelperTab] = useState<"hint" | "keywords" | "tamil" | null>(null);
   const [hintPoints, setHintPoints] = useState<string[] | null>(null);
   const [keywords, setKeywords] = useState<string[] | null>(null);
+  const [tamilText, setTamilText] = useState<string | null>(() => getCachedTamil(q.id));
+  const [answerTamil, setAnswerTamil] = useState<string[] | null>(null);
   const [helperLoading, setHelperLoading] = useState(false);
   const [helperError, setHelperError] = useState<string | null>(null);
 
@@ -52,6 +57,7 @@ function QuestionCard({
     setActiveLevel(level);
     setAnswer(getCachedAnswer(q.id, level));
     setAnswerError(null);
+    setAnswerTamil(null);
     // Hints/keywords are level-specific too — reset until re-opened.
     setHelperTab(null);
     setHintPoints(getCachedHint(q.id, level));
@@ -78,6 +84,17 @@ function QuestionCard({
       if (!trimmedContext) {
         setCachedAnswer(q.id, activeLevel, lines);
       }
+      // If the Tamil panel is already open, refresh its answer translation
+      // too, instead of leaving the old one showing next to a new answer.
+      if (helperTab === "tamil") {
+        getInterviewAnswerTamil(q.question, q.category, lines)
+          .then(({ tamil }) => setAnswerTamil(tamil))
+          .catch(() => {
+            /* leave existing translation state as-is on failure */
+          });
+      } else {
+        setAnswerTamil(null);
+      }
     } catch (e: any) {
       setAnswerError(e.message || "Couldn't generate an answer right now.");
     } finally {
@@ -85,13 +102,41 @@ function QuestionCard({
     }
   };
 
-  const toggleHelper = async (tab: "hint" | "keywords") => {
+  const toggleHelper = async (tab: "hint" | "keywords" | "tamil") => {
     if (helperTab === tab) {
       setHelperTab(null);
       return;
     }
     setHelperTab(tab);
     setHelperError(null);
+
+    if (tab === "tamil") {
+      setHelperLoading(true);
+      try {
+        let qTamil = getCachedTamil(q.id);
+        if (!qTamil) {
+          const res = await getInterviewQuestionTamil(q.question, q.category);
+          qTamil = res.tamil;
+          setCachedTamil(q.id, qTamil);
+        }
+        setTamilText(qTamil);
+
+        // Also translate the current AI answer, if one has been generated —
+        // fetched fresh each time since the answer itself can change
+        // (regenerate, personal context, level switch).
+        if (answer && answer.length > 0) {
+          const { tamil: aTamil } = await getInterviewAnswerTamil(q.question, q.category, answer);
+          setAnswerTamil(aTamil);
+        } else {
+          setAnswerTamil(null);
+        }
+      } catch (e: any) {
+        setHelperError(e.message || "Couldn't translate that right now.");
+      } finally {
+        setHelperLoading(false);
+      }
+      return;
+    }
 
     const cached = tab === "hint" ? getCachedHint(q.id, activeLevel) : getCachedKeywords(q.id, activeLevel);
     if (cached) {
@@ -174,6 +219,16 @@ function QuestionCard({
         >
           🔑 Keywords
         </button>
+        <button
+          onClick={() => toggleHelper("tamil")}
+          className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+            helperTab === "tamil"
+              ? "bg-cyan-400/15 text-cyan-300"
+              : "border border-ink-600 text-slate-400 hover:text-slate-200"
+          }`}
+        >
+          🌐 Tamil
+        </button>
       </div>
 
       {helperTab && (
@@ -200,6 +255,31 @@ function QuestionCard({
                   {k}
                 </span>
               ))}
+            </div>
+          )}
+          {!helperLoading && !helperError && helperTab === "tamil" && tamilText && (
+            <div className="space-y-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Question</p>
+                <p className="mt-1 text-sm leading-relaxed text-slate-200">{tamilText}</p>
+              </div>
+              {answerTamil && answerTamil.length > 0 ? (
+                <div className="border-t border-ink-700/60 pt-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">AI answer</p>
+                  <ol className="mt-1 space-y-1">
+                    {answerTamil.map((line, i) => (
+                      <li key={i} className="flex gap-2 text-sm leading-relaxed text-slate-200">
+                        <span className="text-cyan-300">{i + 1}.</span>
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ) : (
+                <p className="text-[11px] text-slate-500">
+                  Generate the AI sample answer below to see it in Tamil here too.
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -263,7 +343,19 @@ function QuestionCard({
 }
 
 export default function MockInterview1() {
-  const [questions, setQuestions] = useState<MockInterviewQuestion[]>(() => getStoredQuestions());
+  const [questions, setQuestions] = useState<MockInterviewQuestion[]>(() => {
+    const stored = getStoredQuestions();
+    if (stored.length > 0) return stored;
+    // Nothing saved yet (first visit, or after "Clear all") — seed from the
+    // bundled file automatically so the page isn't empty on load.
+    try {
+      const fromFile = parseQuestionsJSON(JSON.stringify(fileQuestionsRaw));
+      saveQuestions(fromFile);
+      return fromFile;
+    } catch {
+      return [];
+    }
+  });
   const [jsonInput, setJsonInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [showInput, setShowInput] = useState(questions.length === 0);
@@ -286,6 +378,27 @@ export default function MockInterview1() {
     }
   };
 
+  // Loads from src/data/mockInterviewQuestions.json, which is bundled with the
+  // project — edit that file directly and reload the app (or click these
+  // buttons again) to pick up changes. Reuses the same parser/validation as
+  // the paste box so it accepts the same loose shapes.
+  const handleLoadFromFile = (mode: "replace" | "append") => {
+    setError(null);
+    try {
+      const parsed = parseQuestionsJSON(JSON.stringify(fileQuestionsRaw));
+      if (mode === "replace") {
+        saveQuestions(parsed);
+        setQuestions(parsed);
+      } else {
+        appendQuestions(parsed);
+        setQuestions(getStoredQuestions());
+      }
+      setShowInput(false);
+    } catch (e: any) {
+      setError(e.message || "Couldn't read src/data/mockInterviewQuestions.json.");
+    }
+  };
+
   const handleDelete = (id: string) => {
     deleteQuestion(id);
     setQuestions(getStoredQuestions());
@@ -303,8 +416,10 @@ export default function MockInterview1() {
       <div>
         <h1 className="font-display text-lg font-bold text-white">Mock Interview 1</h1>
         <p className="mt-1 text-sm text-slate-400">
-          Paste your interview questions as JSON. Everything is saved only in this browser
-          (localStorage) — nothing is uploaded.
+          Paste your interview questions as JSON, or load them from{" "}
+          <code className="text-slate-300">src/data/mockInterviewQuestions.json</code> in the project —
+          edit that file and use the buttons below to pull in your changes. Everything is saved only in
+          this browser (localStorage) — nothing is uploaded.
         </p>
       </div>
 
@@ -315,6 +430,20 @@ export default function MockInterview1() {
             className="rounded-full border border-ink-600 px-3 py-1.5 text-xs font-medium text-slate-400 hover:border-cyan-400 hover:text-cyan-300"
           >
             {showInput ? "Hide paste box" : "+ Add more questions"}
+          </button>
+          <button
+            onClick={() => handleLoadFromFile("append")}
+            title="Adds questions from src/data/mockInterviewQuestions.json"
+            className="rounded-full border border-ink-600 px-3 py-1.5 text-xs font-medium text-slate-400 hover:border-cyan-400 hover:text-cyan-300"
+          >
+            📄 Add from file
+          </button>
+          <button
+            onClick={() => handleLoadFromFile("replace")}
+            title="Replaces the list with src/data/mockInterviewQuestions.json"
+            className="rounded-full border border-ink-600 px-3 py-1.5 text-xs font-medium text-slate-400 hover:border-cyan-400 hover:text-cyan-300"
+          >
+            📄 Reload from file
           </button>
           <button
             onClick={handleClearAll}
@@ -360,7 +489,16 @@ export default function MockInterview1() {
       )}
 
       {questions.length === 0 && !showInput && (
-        <p className="text-sm text-slate-400">No questions yet — paste some JSON above to get started.</p>
+        <div className="space-y-2">
+          <p className="text-sm text-slate-400">No questions yet — paste some JSON above to get started.</p>
+          <button
+            onClick={() => handleLoadFromFile("replace")}
+            className="rounded-xl border border-cyan-400/50 px-4 py-2 text-sm font-semibold text-cyan-300 hover:bg-cyan-400/10"
+          >
+            📄 Load from src/data/mockInterviewQuestions.json
+          </button>
+          {error && <p className="text-sm text-rose-400">{error}</p>}
+        </div>
       )}
 
       <div className="space-y-3">

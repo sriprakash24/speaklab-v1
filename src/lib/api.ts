@@ -119,4 +119,12 @@ export function getInterviewKeywords(question: string, category: string | undefi
   return groq.interviewKeywords({ question, category, level }) as Promise<{ keywords: string[] }>;
 }
 
+export function getInterviewQuestionTamil(question: string, category: string | undefined) {
+  return groq.interviewQuestionTamil({ question, category }) as Promise<{ tamil: string }>;
+}
+
+export function getInterviewAnswerTamil(question: string, category: string | undefined, answerLines: string[]) {
+  return groq.interviewAnswerTamil({ question, category, answerLines }) as Promise<{ tamil: string[] }>;
+}
+
 export type { ListeningDuration };

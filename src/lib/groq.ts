@@ -330,6 +330,26 @@ Produce 4-7 short keywords or 2-3 word keyphrases (never full sentences) directl
   return askForJson(system, user) as Promise<{ keywords: string[] }>;
 }
 
+export async function interviewQuestionTamil(payload: { question: string; category?: string }) {
+  const { question, category } = payload;
+  const system = `You translate English job-interview questions into natural, everyday spoken Tamil for a Tamil-speaking ESL student, so they can be sure they understood the question correctly.
+Return ONLY JSON: { "tamil": string }
+Give one natural, conversational Tamil translation of the question (Tamil script, not transliteration). Keep it simple and clear, the way a person would actually say it out loud — not a stiff word-for-word translation.`;
+  const user = `Interview question: "${question}"${category ? `\nCategory: ${category}` : ""}\n\nTranslate it into Tamil.`;
+  return askForJson(system, user) as Promise<{ tamil: string }>;
+}
+
+export async function interviewAnswerTamil(payload: { question: string; category?: string; answerLines: string[] }) {
+  const { question, category, answerLines } = payload;
+  const system = `You translate an ESL student's sample job-interview answer into natural, everyday spoken Tamil, line by line, so they can check they understood it.
+Return ONLY JSON: { "tamil": string[] }
+Translate each given line into natural, conversational Tamil (Tamil script, not transliteration). Return exactly the same number of lines, in the same order — do not merge, split, or reorder lines.`;
+  const user = `Interview question: "${question}"${category ? `\nCategory: ${category}` : ""}\n\nEnglish answer lines:\n${answerLines
+    .map((l, i) => `${i + 1}. ${l}`)
+    .join("\n")}\n\nTranslate each line into Tamil, keeping the same order.`;
+  return askForJson(system, user) as Promise<{ tamil: string[] }>;
+}
+
 /** Short rotating messages for Vinothakii, the app's companion character,
  *  shown in the header on every screen. A batch of 6 is generated at once
  *  (rather than one call per message) so the header doesn't hammer the API
