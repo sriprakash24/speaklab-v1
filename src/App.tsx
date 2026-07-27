@@ -5,6 +5,7 @@ import CopyMe from "./pages/CopyMe";
 import TamilToEnglish from "./pages/TamilToEnglish";
 import Listening from "./pages/Listening";
 import GroupDiscussion from "./pages/GroupDiscussion";
+import MockInterview1 from "./pages/MockInterview1";
 import SentenceBuilder from "./pages/SentenceBuilder";
 import PastSessions from "./pages/PastSessions";
 import Admin from "./pages/Admin";
@@ -24,6 +25,7 @@ export default function App() {
             <Route path="/sentence-builder" element={<SentenceBuilder />} />
             <Route path="/listening" element={<Listening />} />
             <Route path="/group-discussion" element={<GroupDiscussion />} />
+            <Route path="/mock-interview-1" element={<MockInterview1 />} />
             <Route path="/history" element={<PastSessions />} />
             <Route path="/admin" element={<Admin />} />
           </Routes>

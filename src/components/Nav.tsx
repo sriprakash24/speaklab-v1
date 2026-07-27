@@ -12,6 +12,7 @@ const tabs = [
   { to: "/sentence-builder", label: "Sentence Builder" },
   { to: "/listening", label: "Listening" },
   { to: "/group-discussion", label: "Group Discussion" },
+  { to: "/mock-interview-1", label: "Mock Interview 1" },
   { to: "/history", label: "Past Sessions" },
 ];
 

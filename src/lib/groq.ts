@@ -294,6 +294,42 @@ Only evaluate the student's turns (speaker "student"), using the rest of the tra
   return askForJson(system, user);
 }
 
+export async function interviewAnswer(payload: { question: string; category?: string; level: Level; context?: string }) {
+  const { question, category, level, context } = payload;
+  const system = `You are a career coach helping an ESL student practice answering job interview questions.
+${levelInstruction(level)}
+Return ONLY JSON: { "answer": string[] }
+Produce a strong model answer to the interview question, broken into 3-5 short lines/beats (like a worked example the student could say out loud one line after another). Structure it sensibly for the question (e.g. situation/action/result for behavioral questions) without labeling the structure explicitly. Keep vocabulary and sentence length strictly matched to the student's level so it's something they could realistically say themselves.${
+    context
+      ? " The student has given you specific personal details below — you MUST build the answer around those details instead of a generic answer, and you must not invent conflicting facts (e.g. a different degree, job, or experience) that contradict what they told you."
+      : ""
+  }`;
+  const user = `Interview question: "${question}"${category ? `\nCategory: ${category}` : ""}${
+    context ? `\nPersonal details from the student to use in the answer: ${context}` : ""
+  }\n\nGive a sample answer, broken into lines.`;
+  return askForJson(system, user) as Promise<{ answer: string[] }>;
+}
+
+export async function interviewHint(payload: { question: string; category?: string; level: Level }) {
+  const { question, category, level } = payload;
+  const system = `You help an ESL student prepare their own answer to a job interview question, right before they respond — think of it as coaching, not writing the answer for them.
+${levelInstruction(level)}
+Return ONLY JSON: { "points": string[] }
+Produce 3-5 short pointers (each under 15 words) coaching HOW to structure an answer to this specific question — what to mention first, one or two angles/points to cover in the middle, and how to wrap up. Keep every pointer at the student's level.`;
+  const user = `Interview question: "${question}"${category ? `\nCategory: ${category}` : ""}\n\nGive pointers for answering it.`;
+  return askForJson(system, user) as Promise<{ points: string[] }>;
+}
+
+export async function interviewKeywords(payload: { question: string; category?: string; level: Level }) {
+  const { question, category, level } = payload;
+  const system = `You give an ESL student a quick-glance list of KEYWORDS/short keyphrases useful for answering a specific job interview question — a cheat-sheet of vocabulary, not sentences.
+${levelInstruction(level)}
+Return ONLY JSON: { "keywords": string[] }
+Produce 4-7 short keywords or 2-3 word keyphrases (never full sentences) directly relevant to answering this question well. Match vocabulary difficulty to the student's level — for a beginner use simple everyday words, not advanced/abstract terms.`;
+  const user = `Interview question: "${question}"${category ? `\nCategory: ${category}` : ""}\n\nGive the keyword list.`;
+  return askForJson(system, user) as Promise<{ keywords: string[] }>;
+}
+
 /** Short rotating messages for Vinothakii, the app's companion character,
  *  shown in the header on every screen. A batch of 6 is generated at once
  *  (rather than one call per message) so the header doesn't hammer the API

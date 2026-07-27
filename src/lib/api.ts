@@ -107,4 +107,16 @@ export function gdSampleAnswer(topic: string, transcriptSoFar: GDTurn[], level: 
   return groq.gdSampleAnswer({ topic, transcriptSoFar, level }) as Promise<{ sample: string[] }>;
 }
 
+export function getInterviewAnswer(question: string, category: string | undefined, level: Level, context?: string) {
+  return groq.interviewAnswer({ question, category, level, context }) as Promise<{ answer: string[] }>;
+}
+
+export function getInterviewHint(question: string, category: string | undefined, level: Level) {
+  return groq.interviewHint({ question, category, level }) as Promise<{ points: string[] }>;
+}
+
+export function getInterviewKeywords(question: string, category: string | undefined, level: Level) {
+  return groq.interviewKeywords({ question, category, level }) as Promise<{ keywords: string[] }>;
+}
+
 export type { ListeningDuration };
