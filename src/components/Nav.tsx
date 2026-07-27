@@ -99,7 +99,7 @@ function VoicePicker() {
 
 export default function Nav() {
   return (
-    <header className="sticky top-0 z-20 border-b border-ink-700/60 bg-ink-950/90 backdrop-blur">
+    <header className="static sm:sticky sm:top-0 z-20 border-b border-ink-700/60 bg-ink-950/90 backdrop-blur">
       <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-2">
           <span className="flex items-end gap-[2px]" aria-hidden>
