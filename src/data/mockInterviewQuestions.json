@@ -1,7 +1,91 @@
 [
   { "question": "Tell me about yourself.", "category": "General" },
-  { "question": "Why do you want to work here?", "category": "General" },
-  { "question": "What is your biggest weakness?", "category": "General" },
-  { "question": "Describe a time you faced a difficult problem and how you solved it.", "category": "Behavioral" },
-  { "question": "Where do you see yourself in five years?", "category": "General" }
+  { "question": "Walk me through your resume.", "category": "General" },
+  { "question": "Why did you choose your degree/course?", "category": "Education" },
+  { "question": "Why did you choose this career?", "category": "Career" },
+  { "question": "When did you decide on this career?", "category": "Career" },
+  { "question": "Why do you want to work in this industry?", "category": "Company" },
+  { "question": "Why do you want to join our company?", "category": "Company" },
+  { "question": "What do you know about our company?", "category": "Company" },
+  { "question": "Why should we hire you?", "category": "HR" },
+  { "question": "What makes you different from other candidates?", "category": "HR" },
+
+  { "question": "Tell me about your final year project.", "category": "Project" },
+  { "question": "What was your role in the project?", "category": "Project" },
+  { "question": "What technologies did you use?", "category": "Project" },
+  { "question": "What challenges did you face in your project?", "category": "Project" },
+  { "question": "How did you solve those challenges?", "category": "Project" },
+  { "question": "What did you learn from your project?", "category": "Project" },
+
+  { "question": "Do you have any internship or work experience?", "category": "Experience" },
+  { "question": "Describe your responsibilities during your internship.", "category": "Experience" },
+  { "question": "What did you learn from your internship?", "category": "Experience" },
+
+  { "question": "What are your strengths?", "category": "Personality" },
+  { "question": "What is your biggest weakness?", "category": "Personality" },
+  { "question": "How would your friends describe you?", "category": "Personality" },
+  { "question": "How would your professors describe you?", "category": "Personality" },
+  { "question": "What motivates you?", "category": "Personality" },
+  { "question": "What is your biggest achievement?", "category": "Personality" },
+  { "question": "Tell me about a failure and what you learned.", "category": "Personality" },
+
+  { "question": "Are you a team player?", "category": "Teamwork" },
+  { "question": "Describe a time when you worked in a team.", "category": "Teamwork" },
+  { "question": "Have you ever had a conflict with a teammate?", "category": "Teamwork" },
+  { "question": "How did you resolve that conflict?", "category": "Teamwork" },
+  { "question": "Tell me about a time when you showed leadership.", "category": "Leadership" },
+
+  { "question": "How do you handle pressure?", "category": "Behavioral" },
+  { "question": "Tell me about a difficult situation you handled.", "category": "Behavioral" },
+  { "question": "Describe a problem you solved.", "category": "Behavioral" },
+  { "question": "How do you prioritize multiple tasks?", "category": "Behavioral" },
+  { "question": "Tell me about a time you met a tight deadline.", "category": "Behavioral" },
+
+  { "question": "What are your short-term goals?", "category": "Career Goals" },
+  { "question": "What are your long-term goals?", "category": "Career Goals" },
+  { "question": "Where do you see yourself in 5 years?", "category": "Career Goals" },
+  { "question": "Where do you see yourself in 10 years?", "category": "Career Goals" },
+  { "question": "How do you define success?", "category": "Career Goals" },
+
+  { "question": "How has your education prepared you for this role?", "category": "Education" },
+  { "question": "What are your favorite subjects?", "category": "Education" },
+  { "question": "Which subject are you strongest in?", "category": "Education" },
+  { "question": "Why is your GPA/CGPA not higher?", "category": "Education" },
+  { "question": "Do you plan to pursue higher studies?", "category": "Education" },
+
+  { "question": "What programming languages do you know?", "category": "Technical" },
+  { "question": "Which programming language are you most comfortable with?", "category": "Technical" },
+  { "question": "Which technologies are you currently learning?", "category": "Technical" },
+  { "question": "What technical skills are your strongest?", "category": "Technical" },
+
+  { "question": "What are your hobbies?", "category": "Personal" },
+  { "question": "How do your hobbies help your career?", "category": "Personal" },
+  { "question": "What do you do outside academics?", "category": "Personal" },
+
+  { "question": "Are you willing to relocate?", "category": "Availability" },
+  { "question": "Are you willing to travel?", "category": "Availability" },
+  { "question": "Do you have any location preference?", "category": "Availability" },
+
+  { "question": "What kind of work environment do you prefer?", "category": "Work Style" },
+  { "question": "Describe your ideal job.", "category": "Work Style" },
+
+  { "question": "How much training do you think you need before becoming productive?", "category": "Learning" },
+  { "question": "How do you learn new technologies?", "category": "Learning" },
+
+  { "question": "If you were the team leader, how would you motivate your team?", "category": "Situational" },
+  { "question": "If a teammate is not contributing, what would you do?", "category": "Situational" },
+  { "question": "If you don't know the answer to a technical problem, what will you do?", "category": "Situational" },
+  { "question": "If your manager gives you critical feedback, how would you respond?", "category": "Situational" },
+  { "question": "If you make a mistake at work, what will you do?", "category": "Situational" },
+  { "question": "If you have multiple deadlines, how will you prioritize?", "category": "Situational" },
+
+  { "question": "Do you enjoy working independently or in a team?", "category": "General" },
+  { "question": "What qualities make a successful manager?", "category": "General" },
+  { "question": "What accomplishment gives you the most satisfaction?", "category": "General" },
+  { "question": "If you could change one thing about your life, what would it be?", "category": "General" },
+
+  { "question": "What salary are you expecting?", "category": "HR" },
+  { "question": "Is salary your top priority?", "category": "HR" },
+
+  { "question": "Do you have any questions for us?", "category": "Closing" }
 ]
