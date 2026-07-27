@@ -95,4 +95,16 @@ export function gdReport(topic: string, transcript: GDTurn[], level: Level) {
   return groq.gdReportHandler({ topic, transcript, level }) as Promise<GDReport>;
 }
 
+export function gdHint(topic: string, transcriptSoFar: GDTurn[], level: Level) {
+  return groq.gdHint({ topic, transcriptSoFar, level }) as Promise<{ points: string[] }>;
+}
+
+export function gdKeyPoints(topic: string, transcriptSoFar: GDTurn[], level: Level) {
+  return groq.gdKeyPoints({ topic, transcriptSoFar, level }) as Promise<{ keywords: string[] }>;
+}
+
+export function gdSampleAnswer(topic: string, transcriptSoFar: GDTurn[], level: Level) {
+  return groq.gdSampleAnswer({ topic, transcriptSoFar, level }) as Promise<{ sample: string[] }>;
+}
+
 export type { ListeningDuration };

@@ -229,6 +229,51 @@ moderatorFollowup: 1 short sentence, a follow-up question to the student that mo
   return askForJson(system, user);
 }
 
+export async function gdHint(payload: {
+  topic: string;
+  transcriptSoFar: { speaker: string; text: string }[];
+  level: Level;
+}) {
+  const system = `You help an ESL student prepare for their upcoming speaking turn in a live group discussion (GD) practice session, right before they start recording (they'll speak for about 2-3 minutes).
+${levelInstruction(payload.level)}
+Return ONLY JSON: { "points": string[] }.
+Produce 3-5 short pointers (each under 15 words) that coach the student on HOW TO BUILD their answer for this turn — e.g. an opening line to react to what was just said, one or two points/angles they could raise in the middle, and a way to wrap up. Base the pointers on the discussion topic and what has been said so far in the transcript, so they feel specific to this moment, not generic advice. Keep every pointer at the student's level (a beginner's pointer should suggest very simple sentence starters, not sophisticated phrasing).`;
+  const user = `Topic: "${payload.topic}"\n\nTranscript so far:\n${JSON.stringify(
+    payload.transcriptSoFar
+  )}\n\nGive the student pointers for their next turn.`;
+  return askForJson(system, user) as Promise<{ points: string[] }>;
+}
+
+export async function gdKeyPoints(payload: {
+  topic: string;
+  transcriptSoFar: { speaker: string; text: string }[];
+  level: Level;
+}) {
+  const system = `You give an ESL student a quick-glance list of KEYWORDS/short keyphrases for a live group discussion (GD) topic, right before their speaking turn — think of it as a cheat-sheet of vocabulary, not sentences.
+${levelInstruction(payload.level)}
+Return ONLY JSON: { "keywords": string[] }.
+Produce 4-7 short keywords or 2-3 word keyphrases (never full sentences) directly relevant to the topic — the kind of terms a native speaker would drop into this discussion (e.g. for "is remote work better than office work": "work-life balance", "commute time", "team collaboration", "productivity"). Match the vocabulary difficulty to the student's level — for a beginner use simple everyday words, not advanced/abstract terms.`;
+  const user = `Topic: "${payload.topic}"\n\nTranscript so far:\n${JSON.stringify(
+    payload.transcriptSoFar
+  )}\n\nGive the keyword list.`;
+  return askForJson(system, user) as Promise<{ keywords: string[] }>;
+}
+
+export async function gdSampleAnswer(payload: {
+  topic: string;
+  transcriptSoFar: { speaker: string; text: string }[];
+  level: Level;
+}) {
+  const system = `You demonstrate a MODEL example answer for an ESL student's upcoming turn in a live group discussion (GD) practice session, so they can see what a good point-by-point answer sounds like before they record their own.
+${levelInstruction(payload.level)}
+Return ONLY JSON: { "sample": string[] }.
+Produce 3-5 short lines that together form one complete, natural example answer to this turn (reacting to what's been said, giving a point, and a small wrap-up) — each array item is one sentence/beat the student could say in order, like a worked example, not instructions about what to do. Keep vocabulary and sentence length strictly matched to the student's level so it's something they could realistically say themselves, not something to just imitate word-for-word.`;
+  const user = `Topic: "${payload.topic}"\n\nTranscript so far:\n${JSON.stringify(
+    payload.transcriptSoFar
+  )}\n\nGive a sample answer, broken into point-by-point lines.`;
+  return askForJson(system, user) as Promise<{ sample: string[] }>;
+}
+
 export async function gdReportHandler(payload: {
   topic: string;
   transcript: { speaker: string; text: string }[];

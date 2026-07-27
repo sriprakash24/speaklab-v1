@@ -101,6 +101,14 @@ export interface GDReport {
   summary: string;
 }
 
+export interface GDHint {
+  points: string[]; // 3-5 short "what to say" pointers, level-matched, for the student's upcoming turn
+}
+
+export interface GDKeyPoints {
+  keywords: string[]; // 4-7 short keyword/keyphrase chips the student can drop into their turn
+}
+
 export interface SentenceSlot {
   key: string; // e.g. "who"
   label: string; // e.g. "Who"

@@ -2,9 +2,9 @@ import { useState } from "react";
 import Card from "../components/Card";
 import RecorderPanel from "../components/RecorderPanel";
 import ScoreBar from "../components/ScoreBar";
-import { gdOpening, gdReport, gdTurn } from "../lib/api";
+import { gdHint, gdKeyPoints, gdOpening, gdReport, gdSampleAnswer, gdTurn } from "../lib/api";
 import { saveSession, uploadSessionAudio } from "../lib/sessions";
-import { speak } from "../lib/speech";
+import { speak, stopSpeaking } from "../lib/speech";
 import { useLevel } from "../context/LevelContext";
 import type { GDParticipantId, GDReport, GDTurn } from "../types";
 
@@ -51,6 +51,26 @@ export default function GroupDiscussion() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
+  // AI Hint / Key Points / Sample Answer helper panel shown before recording each turn.
+  const [helperTab, setHelperTab] = useState<"hint" | "keywords" | "sample" | null>(null);
+  const [hintPoints, setHintPoints] = useState<string[] | null>(null);
+  const [keywords, setKeywords] = useState<string[] | null>(null);
+  const [sampleLines, setSampleLines] = useState<string[] | null>(null);
+  const [helperLoading, setHelperLoading] = useState(false);
+  const [helperError, setHelperError] = useState<string | null>(null);
+
+  // Moderator/participant voice narration — muted by default; the student
+  // can unmute if they want to hear the discussion read aloud.
+  const [muted, setMuted] = useState(true);
+  const speakIfUnmuted = (text: string) => (muted ? Promise.resolve() : speak(text));
+  const toggleMute = () => {
+    setMuted((m) => {
+      const next = !m;
+      if (next) stopSpeaking();
+      return next;
+    });
+  };
+
   const participantIds = ALL_PARTICIPANTS.slice(0, participantCount);
 
   const start = async () => {
@@ -65,8 +85,8 @@ export default function GroupDiscussion() {
         { speaker: "participantA", text: participantA },
       ];
       setTurns(openingTurns);
-      await speak(moderator);
-      await speak(participantA);
+      await speakIfUnmuted(moderator);
+      await speakIfUnmuted(participantA);
       setStage("discussing");
     } catch (e: any) {
       setError(e.message || "Couldn't start the discussion.");
@@ -110,11 +130,18 @@ export default function GroupDiscussion() {
         { speaker: "moderator", text: moderatorFollowup },
       ];
       setTurns(nextTurns);
-      await speak(participantResponse);
-      await speak(moderatorFollowup);
+      await speakIfUnmuted(participantResponse);
+      await speakIfUnmuted(moderatorFollowup);
 
       const completedRounds = round + 1;
       setRound(completedRounds);
+
+      // Hints/keywords are tied to the transcript so far — stale once a new
+      // round starts, since the AI participants just said something new.
+      setHelperTab(null);
+      setHintPoints(null);
+      setKeywords(null);
+      setSampleLines(null);
 
       if (completedRounds >= ROUNDS) {
         await finish(nextTurns);
@@ -124,6 +151,37 @@ export default function GroupDiscussion() {
     } catch (e: any) {
       setError(e.message || "Couldn't continue the discussion.");
       setStage("discussing");
+    }
+  };
+
+  const toggleHelper = async (tab: "hint" | "keywords" | "sample") => {
+    if (helperTab === tab) {
+      setHelperTab(null);
+      return;
+    }
+    setHelperTab(tab);
+    setHelperError(null);
+
+    if (tab === "hint" && hintPoints) return;
+    if (tab === "keywords" && keywords) return;
+    if (tab === "sample" && sampleLines) return;
+
+    setHelperLoading(true);
+    try {
+      if (tab === "hint") {
+        const { points } = await gdHint(topic, turns, level);
+        setHintPoints(points);
+      } else if (tab === "keywords") {
+        const { keywords: kw } = await gdKeyPoints(topic, turns, level);
+        setKeywords(kw);
+      } else {
+        const { sample } = await gdSampleAnswer(topic, turns, level);
+        setSampleLines(sample);
+      }
+    } catch (e: any) {
+      setHelperError(e.message || "Couldn't load that right now.");
+    } finally {
+      setHelperLoading(false);
     }
   };
 
@@ -176,10 +234,26 @@ export default function GroupDiscussion() {
     setReport(null);
     setSaved(false);
     setError(null);
+    setHelperTab(null);
+    setHintPoints(null);
+    setKeywords(null);
+    setSampleLines(null);
+    setHelperError(null);
   };
 
   return (
     <div className="mx-auto max-w-2xl space-y-5 px-4 py-6">
+      {stage !== "setup" && (
+        <div className="flex justify-end">
+          <button
+            onClick={toggleMute}
+            className="flex items-center gap-1.5 rounded-full border border-ink-600 px-3 py-1.5 text-xs font-medium text-slate-400 hover:border-cyan-400 hover:text-cyan-300"
+          >
+            {muted ? "🔇 Voice muted" : "🔊 Voice on"}
+          </button>
+        </div>
+      )}
+
       {stage === "setup" && (
         <Card>
           <p className="text-xs uppercase tracking-wide text-cyan-300">Group discussion topic</p>
@@ -280,7 +354,95 @@ export default function GroupDiscussion() {
           <p className="mb-2 text-xs uppercase tracking-wide text-cyan-300">
             Round {round + 1} of {ROUNDS} — your turn (30-45s)
           </p>
-          <RecorderPanel key={round} maxSeconds={45} onStop={handleStudentTurn} compact />
+
+          <div className="mb-3 flex gap-2">
+            <button
+              onClick={() => toggleHelper("hint")}
+              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                helperTab === "hint"
+                  ? "bg-cyan-400/15 text-cyan-300"
+                  : "border border-ink-600 text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              💡 Hint
+            </button>
+            <button
+              onClick={() => toggleHelper("keywords")}
+              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                helperTab === "keywords"
+                  ? "bg-cyan-400/15 text-cyan-300"
+                  : "border border-ink-600 text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              🔑 Key Points
+            </button>
+            <button
+              onClick={() => toggleHelper("sample")}
+              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                helperTab === "sample"
+                  ? "bg-cyan-400/15 text-cyan-300"
+                  : "border border-ink-600 text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              📝 Sample Answer
+            </button>
+          </div>
+
+          {helperTab && (
+            <div className="mb-3 rounded-xl border border-cyan-400/30 bg-ink-950/40 p-3">
+              {helperLoading && (
+                <p className="text-xs text-slate-400">Thinking of something useful…</p>
+              )}
+              {!helperLoading && helperError && (
+                <p className="text-xs text-rose-400">{helperError}</p>
+              )}
+              {!helperLoading && !helperError && helperTab === "hint" && hintPoints && (
+                <ul className="space-y-1.5">
+                  {hintPoints.map((p, i) => (
+                    <li key={i} className="flex gap-2 text-sm text-slate-200">
+                      <span className="text-cyan-300">•</span>
+                      <span>{p}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!helperLoading && !helperError && helperTab === "keywords" && keywords && (
+                <div className="flex flex-wrap gap-2">
+                  {keywords.map((k, i) => (
+                    <span
+                      key={i}
+                      className="rounded-full border border-cyan-400/40 bg-cyan-400/10 px-2.5 py-1 text-xs font-medium text-cyan-200"
+                    >
+                      {k}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {!helperLoading && !helperError && helperTab === "sample" && sampleLines && (
+                <>
+                  <p className="mb-1.5 text-[11px] italic text-slate-500">
+                    An example — use it as a guide, not a script to copy word for word.
+                  </p>
+                  <ol className="space-y-1.5">
+                    {sampleLines.map((line, i) => (
+                      <li key={i} className="flex gap-2 text-sm text-slate-200">
+                        <span className="text-cyan-300">{i + 1}.</span>
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
+            </div>
+          )}
+
+          <RecorderPanel
+            key={round}
+            maxSeconds={45}
+            onStop={handleStudentTurn}
+            compact
+            reviewBeforeSubmit
+          />
         </Card>
       )}
 
